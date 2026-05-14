@@ -24,7 +24,7 @@ Combined with database and cache, it realizes data persistence and high-speed ac
 
 The overall architecture features low coupling, high scalability, and easy iteration and maintenance.
 
-### Core Tech Stack
+#### Core Tech Stack
 - **Programming Language**: Python 3.12+
 - **Backend Framework**: FastAPI 1.4+ (High-performance asynchronous API service)
 - **LLM Framework**: LangChain 1.4+, LangGraph 1.2+ (Agent orchestration & state machine management)
@@ -32,7 +32,7 @@ The overall architecture features low coupling, high scalability, and easy itera
 - **Cache Middleware**: Redis 1.104+ (Conversation memory, API caching, high-frequency data acceleration)
 - **Authentication**: JWT authentication for secure user identity verification
 
-### Project Layered Structure
+#### Project Layered Structure
 - **API Layer**: `apps/api/v1` — Provides unified REST interfaces for conversation, task and skill invocation
 - **Core Orchestration Layer**: `apps/core` — Implements Agent state machine, intelligent routing and task orchestration based on LangGraph
 - **Business Skill Layer**: `apps/skills` — Encapsulates five major office skill categories: calendar, email, document, meeting and ERP
@@ -83,7 +83,7 @@ Refer to the extension development document to quickly add custom office skills 
 5. **Permission & Security**
 Identity verification is implemented via JWT tokens with multi-user isolation, ensuring the security of enterprise office data and conversation records.
 
-## 📚 Documentation Index
+#### 📚 Documentation Index
 | No. | Document | Topic |
 | ---- | ---- | ---- |
 | 00 | [Project Plan](./docs/00-项目计划书.md) | Project overview, positioning and features |
@@ -97,14 +97,14 @@ Identity verification is implemented via JWT tokens with multi-user isolation, e
 | 08 | [Tools & Configuration](./docs/08-工具与配置.md) | Settings, logging and exception handling |
 | 09 | [Extension Development Guide](./docs/09-扩展开发指南.md) | Add new skills, custom nodes, testing and debugging |
 
-## 🗺️ Recommended Reading Path
+#### 🗺️ Recommended Reading Path
 - **Newcomer Getting Started**: `01 Project Overview` → `02 Quick Start` → `03 System Architecture`
 - **In-depth Agent Logic**: Focus on `04 Core Workflow LangGraph`
 - **Secondary Development & New Features**: Read `05 Skill System` + `09 Extension Development Guide`
 - **Frontend Integration & API Debugging**: Refer directly to `06 API Documentation`
 - **Operation & Deployment**: Follow `02 Quick Start` + `08 Tools & Configuration`
 
-## 🧱 Project Structure Overview
+#### 🧱 Project Structure Overview
 - **Entry**: [main.py](./main.py) — FastAPI application initialization, route registration and service entry
 - **Agent Core**: `apps/core/graph.py` — LangGraph state machine core for LLM reasoning, tool calling and workflow orchestration
 - **Office Skill Center**: `apps/skills/` — Built-in 11 office skills covering calendar, email, document, meeting and ERP
