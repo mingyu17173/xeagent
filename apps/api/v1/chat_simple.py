@@ -2,12 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import uuid
-import logging
+from utils.logger import logger
 
 from apps.services.memory_store import MemoryStore
 from apps.services.auth import auth_service
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 

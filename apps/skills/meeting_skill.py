@@ -1,13 +1,12 @@
+import logging
+import json
+import os
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 from apps.skills.base import BaseSkill
 from apps.skills.registry import SkillRegistry
-import logging
-import json
-import os
+from utils.logger import logger
 from datetime import datetime, timedelta
-
-logger = logging.getLogger(__name__)
 
 
 class MeetingScheduleArgs(BaseModel):
@@ -34,6 +33,24 @@ class TaskTrackArgs(BaseModel):
     action: str = Field(..., description="操作类型: 'query', 'update', 'list'")
     status: Optional[str] = Field(None, description="任务状态: 'pending', 'in_progress', 'completed'")
     progress: Optional[int] = Field(None, description="进度百分比 0-100")
+
+
+class MeetingReminderArgs(BaseModel):
+    """会议智能提醒参数"""
+    action: str = Field(
+        "list_upcoming",
+        description="操作类型: 'list_upcoming'(查询即将开始会议) | 'send_reminder'(生成提醒文案)"
+    )
+    minutes_before: int = Field(
+        15,
+        description="提醒提前量（分钟），默认15分钟",
+        ge=1,
+        le=1440,
+    )
+    meeting_id: Optional[str] = Field(
+        None,
+        description="会议ID（send_reminder 动作必填）",
+    )
 
 
 class MeetingStore:
@@ -284,4 +301,92 @@ class TaskTrackSkill(BaseSkill):
                 return {"status": "error", "message": f"Unknown action: {action}"}
         except Exception as e:
             logger.error(f"Failed to track task: {e}")
+            return {"status": "error", "message": str(e)}
+
+
+@SkillRegistry.register
+class MeetingReminderSkill(BaseSkill):
+    """会议智能提醒技能：查询即将开始的会议，或为指定会议生成提醒文案。"""
+
+    name: str = "meeting_reminder"
+    description: str = (
+        "会议智能提醒。可查询未来一段时间内即将开始的会议（list_upcoming），"
+        "或为指定会议生成可推送的提醒文案（send_reminder）。"
+    )
+    args_schema: type[BaseModel] = MeetingReminderArgs
+
+    async def execute_skill(
+        self,
+        action: str = "list_upcoming",
+        minutes_before: int = 15,
+        meeting_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        try:
+            now = datetime.now()
+            window_end = now + timedelta(minutes=minutes_before)
+
+            if action == "list_upcoming":
+                upcoming = []
+                for m in _meeting_store.list_meetings():
+                    start_str = m.get("start_time")
+                    if not start_str:
+                        continue
+                    try:
+                        start_dt = datetime.fromisoformat(start_str.replace("Z", "+00:00"))
+                        # 去除时区以便与 now 比较
+                        if start_dt.tzinfo is not None:
+                            start_dt = start_dt.replace(tzinfo=None)
+                    except Exception:
+                        continue
+                    if now <= start_dt <= window_end and m.get("status") != "cancelled":
+                        upcoming.append({
+                            "meeting_id": m.get("meeting_id"),
+                            "title": m.get("title"),
+                            "start_time": m.get("start_time"),
+                            "attendees": m.get("attendees", []),
+                            "meeting_link": m.get("meeting_link"),
+                            "minutes_until_start": int((start_dt - now).total_seconds() // 60),
+                        })
+                upcoming.sort(key=lambda x: x.get("start_time") or "")
+                return {
+                    "status": "success",
+                    "count": len(upcoming),
+                    "meetings": upcoming,
+                    "message": f"未来 {minutes_before} 分钟内共 {len(upcoming)} 场会议。",
+                }
+
+            elif action == "send_reminder":
+                if not meeting_id:
+                    return {"status": "error", "message": "send_reminder 需要提供 meeting_id"}
+                meeting = _meeting_store.get_meeting(meeting_id)
+                if not meeting:
+                    return {"status": "error", "message": f"Meeting {meeting_id} not found"}
+
+                attendees = meeting.get("attendees", []) or []
+                reminder_text = (
+                    f"会议提醒：《{meeting.get('title')}》将于 {meeting.get('start_time')} 开始。\n"
+                    f"会议链接：{meeting.get('meeting_link') or '未提供'}\n"
+                    f"参会人：{', '.join(attendees) if attendees else '未指定'}\n"
+                    f"请提前准备并准时参加。"
+                )
+
+                meeting.setdefault("reminders", []).append({
+                    "sent_at": now.isoformat(),
+                    "minutes_before": minutes_before,
+                    "recipients": attendees,
+                })
+                _meeting_store.save_meeting(meeting_id, meeting)
+
+                return {
+                    "status": "success",
+                    "meeting_id": meeting_id,
+                    "recipients": attendees,
+                    "reminder_text": reminder_text,
+                    "message": "提醒文案已生成，可配合 email_send 技能推送。",
+                }
+
+            else:
+                return {"status": "error", "message": f"Unknown action: {action}"}
+        except Exception as e:
+            logger.error(f"Failed to handle meeting reminder: {e}", exc_info=True)
             return {"status": "error", "message": str(e)}

@@ -3,12 +3,11 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from langchain_core.messages import HumanMessage, AIMessage
 import uuid
-import logging
+from utils.logger import logger
 
 from apps.services.memory_store import MemoryStore
 from apps.services.auth import auth_service
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
@@ -51,7 +50,13 @@ async def chat(
         from apps.skills.email_skill import EmailSendSkill, EmailReadSkill
         from apps.skills.erp_skill import ErpSkill
         from apps.skills.document_skill import DocumentGenerateSkill, DocumentEditSkill, DocumentSearchSkill
-        from apps.skills.meeting_skill import MeetingScheduleSkill, MeetingNotesSkill, TaskTrackSkill
+        from apps.skills.meeting_skill import (
+            MeetingScheduleSkill,
+            MeetingNotesSkill,
+            TaskTrackSkill,
+            MeetingReminderSkill,
+        )
+        from apps.skills.knowledge_base.kd_skill import KnowledgeBaseSkill
 
         llm = ChatOpenAI(
             model=settings.OPENAI_MODEL,
@@ -61,6 +66,7 @@ async def chat(
 
         tools = SkillRegistry.get_all_tools()
         logger.info(f"Loaded {len(tools)} tools: {[t.name for t in tools]}")
+
         graph = AgentGraph(llm=llm, tools=tools, memory_store=memory_store)
 
         input_data = {

@@ -1,9 +1,7 @@
 from typing import Any, Dict, Optional, Type
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, Field
-import logging
-
-logger = logging.getLogger(__name__)
+from utils.logger import logger
 
 
 class BaseSkill(BaseTool):

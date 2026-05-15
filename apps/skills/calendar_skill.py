@@ -3,9 +3,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime, timedelta, timezone
 from apps.skills.base import BaseSkill
 from apps.skills.registry import SkillRegistry
-import logging
-
-logger = logging.getLogger(__name__)
+from utils.logger import logger
 
 
 # 假设存在一个异步日历客户端服务，实际项目中需注入真实实现

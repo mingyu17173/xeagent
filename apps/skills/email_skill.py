@@ -1,16 +1,18 @@
+import os
+import mimetypes
+import aiosmtplib
+import imaplib
+import email
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 from apps.skills.base import BaseSkill
 from apps.skills.registry import SkillRegistry
-import logging
-import aiosmtplib
+from utils.logger import logger
 from email.mime.text import MIMEText
+from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
-import imaplib
-import email
 from email.header import decode_header
-
-logger = logging.getLogger(__name__)
+from email import encoders
 
 
 class EmailSendArgs(BaseModel):
@@ -19,6 +21,10 @@ class EmailSendArgs(BaseModel):
     subject: str = Field(..., description="邮件主题")
     body: str = Field(..., description="邮件正文内容")
     cc: Optional[str] = Field(None, description="抄送人邮箱地址，多个用逗号分隔")
+    attachments: Optional[List[str]] = Field(
+        None,
+        description="附件本地文件绝对路径列表，例如 ['/path/to/report.pdf']"
+    )
 
 
 class EmailReadArgs(BaseModel):
@@ -37,7 +43,14 @@ class EmailSendSkill(BaseSkill):
     description: str = "当需要向用户发送正式通知、会议邀请或文件摘要时使用。需提供收件人、主题和正文。"
     args_schema: type[BaseModel] = EmailSendArgs
 
-    async def execute_skill(self, to: str, subject: str, body: str, cc: Optional[str] = None) -> Dict[str, Any]:
+    async def execute_skill(
+        self,
+        to: str,
+        subject: str,
+        body: str,
+        cc: Optional[str] = None,
+        attachments: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
         try:
             # 从环境变量或配置中心获取 SMTP 配置，严禁硬编码
             from apps.utils.config import settings
@@ -47,7 +60,32 @@ class EmailSendSkill(BaseSkill):
             if cc:
                 msg['Cc'] = cc
             msg['Subject'] = subject
-            msg.attach(MIMEText(body, 'plain'))
+            msg.attach(MIMEText(body, 'plain', 'utf-8'))
+
+            # 附件处理
+            attached_files: List[str] = []
+            missing_files: List[str] = []
+            if attachments:
+                for file_path in attachments:
+                    if not file_path or not os.path.isfile(file_path):
+                        missing_files.append(file_path)
+                        logger.warning(f"Attachment not found, skip: {file_path}")
+                        continue
+                    ctype, encoding = mimetypes.guess_type(file_path)
+                    if ctype is None or encoding is not None:
+                        ctype = "application/octet-stream"
+                    maintype, subtype = ctype.split("/", 1)
+                    with open(file_path, "rb") as fp:
+                        part = MIMEBase(maintype, subtype)
+                        part.set_payload(fp.read())
+                    encoders.encode_base64(part)
+                    filename = os.path.basename(file_path)
+                    part.add_header(
+                        "Content-Disposition",
+                        f'attachment; filename="{filename}"',
+                    )
+                    msg.attach(part)
+                    attached_files.append(filename)
 
             # 异步发送
             await aiosmtplib.send(
@@ -58,8 +96,13 @@ class EmailSendSkill(BaseSkill):
                 password=settings.SMTP_PASSWORD,
                 use_tls=True
             )
-            logger.info(f"Email sent to {to}")
-            return {"status": "success", "message": f"Email successfully sent to {to}"}
+            logger.info(f"Email sent to {to}, attachments: {attached_files}")
+            return {
+                "status": "success",
+                "message": f"Email successfully sent to {to}",
+                "attachments": attached_files,
+                "missing_attachments": missing_files,
+            }
         except Exception as e:
             logger.error(f"Failed to send email: {e}")
             return {"status": "error", "message": str(e)}

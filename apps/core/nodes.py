@@ -1,9 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
-import logging
-
-# 配置日志
-logger = logging.getLogger(__name__)
+from utils.logger import logger
 
 
 class BaseNode(ABC):

@@ -1,13 +1,11 @@
+import json
+import os
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 from apps.skills.base import BaseSkill
 from apps.skills.registry import SkillRegistry
-import logging
-import json
-import os
+from utils.logger import logger
 from datetime import datetime
-
-logger = logging.getLogger(__name__)
 
 
 class DocumentGenerateArgs(BaseModel):

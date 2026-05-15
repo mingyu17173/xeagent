@@ -1,11 +1,9 @@
 import os
 import sys
 import importlib
-import logging
+from utils.logger import logger
 from pathlib import Path
 from typing import List
-
-logger = logging.getLogger(__name__)
 
 
 def auto_load_skills(skills_dir: str = None) -> List[str]:
@@ -87,7 +85,6 @@ def get_available_skill_files(skills_dir: str = "apps/skills") -> List[str]:
 
 if __name__ == "__main__":
     # 测试自动加载
-    logging.basicConfig(level=logging.INFO)
     
     print("Available skill files:", get_available_skill_files())
     print("\nLoading skills...")

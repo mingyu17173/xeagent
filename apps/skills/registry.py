@@ -1,8 +1,6 @@
 from typing import Dict, List, Type
 from apps.skills.base import BaseSkill, BaseTool, Optional
-import logging
-
-logger = logging.getLogger(__name__)
+from apps.utils.logger import logger
 
 
 class SkillRegistry:

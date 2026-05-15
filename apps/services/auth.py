@@ -5,17 +5,16 @@ app/services/auth.py
 负责处理 API 请求的身份验证（JWT/API Key）、用户会话管理及权限校验。
 """
 
-import logging
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status, Depends, Request
 from jose import jwt, JWTError
 from passlib.context import CryptContext
 from datetime import datetime, timedelta, timezone
 from pydantic import BaseModel
+from utils.logger import logger
 
 from apps.utils.config import settings
 
-logger = logging.getLogger(__name__)
 
 # 密码加密上下文
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
